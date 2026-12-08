@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Athlon Ballistics" />
+  <title>Athlon Radar Ballistics &amp; Scope Calculator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #020617;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .tab-btn-active {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(34, 211, 238, 0.14));
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fef3c7;
+      box-shadow: 0 6px 18px -6px rgba(245, 158, 11, 0.35);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-amber-500/30 selection:text-amber-200 pb-24 lg:pb-8">
+  <div class="mx-auto max-w-[1440px] px-3 py-3 sm:px-6 sm:py-6 space-y-4 sm:space-y-6">
+
+    <!-- Mobile-First App Header -->
+    <header class="rounded-2xl border border-slate-800/90 bg-gradient-to-br from-slate-900 via-slate-900/95 to-slate-950 p-3.5 sm:p-6 shadow-xl">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <div class="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+              <span id="bleDot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+              Athlon Radar · 0–1,000 yds
+            </div>
+            <span id="headerQuickWx" class="mono text-[11px] text-cyan-300 lg:hidden">59°F · 10mph</span>
+          </div>
+          <h1 class="text-lg font-bold tracking-tight text-white sm:text-2xl lg:text-3xl">
+            Ballistics &amp; Scope Studio
+          </h1>
+          <p class="hidden sm:block max-w-3xl text-xs text-slate-400 sm:text-sm">
+            Pulls muzzle velocities from an <span class="text-slate-200 font-medium">Athlon radar chronograph</span> (via Web Bluetooth BLE, CSV/TXT/JSON session import, or manual shot entry) and computes <span class="text-cyan-300 font-medium">trajectory, velocity, kinetic energy (ft·lbs), and MOA/MIL/click scope adjustments</span> every 25 yards out to 1,000 yards.
+          </p>
+        </div>
+
+        <!-- Summary KPI Cards -->
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:w-auto">
+          <div class="rounded-xl border border-slate-800 bg-slate-950/85 px-3 py-2">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Muzzle Vel</div>
+            <div id="kpiMuzzleVel" class="mono mt-0.5 text-sm sm:text-base font-semibold text-cyan-300">-- fps</div>
+            <div id="kpiSdEs" class="mono text-[10px] text-slate-400 truncate">SD: -- · ES: --</div>
+          </div>
+          <div class="rounded-xl border border-slate-800 bg-slate-950/85 px-3 py-2">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Muzzle KE</div>
+            <div id="kpiMuzzleKe" class="mono mt-0.5 text-sm sm:text-base font-semibold text-emerald-300">-- ft·lb</div>
+            <div id="kpiBulletWt" class="mono text-[10px] text-slate-400 truncate">140 gr · G7</div>
+          </div>
+          <div class="rounded-xl border border-slate-800 bg-slate-950/85 px-3 py-2">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">@ 1,000y Drop</div>
+            <div id="kpi1000Drop" class="mono mt-0.5 text-sm sm:text-base font-semibold text-amber-300">-- in</div>
+            <div id="kpi1000Elev" class="mono text-[10px] text-slate-400 truncate">-- MOA / -- MIL</div>
+          </div>
+          <div class="rounded-xl border border-slate-800 bg-slate-950/85 px-3 py-2">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">@ 1,000y Wind</div>
+            <div id="kpi1000Wind" class="mono mt-0.5 text-sm sm:text-base font-semibold text-indigo-300">-- in</div>
+            <div id="kpi1000WindAdj" class="mono text-[10px] text-slate-400 truncate">-- MOA / -- MIL</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Segmented App Navigation -->
+      <div class="mt-3.5 grid grid-cols-3 gap-1.5 rounded-xl border border-slate-800 bg-slate-950/90 p-1 lg:hidden" role="tablist" aria-label="App Sections">
+        <button id="mobTabTrajectory" type="button" data-mob-tab="trajectory" class="mob-tab-btn tab-btn-active rounded-lg border border-transparent py-2.5 px-2 text-xs font-semibold transition cursor-pointer">
+          Trajectory
+        </button>
+        <button id="mobTabSetup" type="button" data-mob-tab="setup" class="mob-tab-btn rounded-lg border border-transparent py-2.5 px-2 text-xs font-semibold text-slate-400 hover:text-slate-200 transition cursor-pointer">
+          Radar &amp; Wx
+        </button>
+        <button id="mobTabTable" type="button" data-mob-tab="table" class="mob-tab-btn rounded-lg border border-transparent py-2.5 px-2 text-xs font-semibold text-slate-400 hover:text-slate-200 transition cursor-pointer">
+          25-Yd Table
+        </button>
+      </div>
+    </header>
+
+    <!-- Status Banner -->
+    <div id="statusBanner" class="hidden rounded-xl border border-cyan-500/40 bg-cyan-950/50 px-3.5 py-2.5 text-xs sm:text-sm text-cyan-200 flex items-center justify-between gap-3">
+      <span id="statusBannerText">Ready.</span>
+      <button id="dismissBannerBtn" type="button" class="shrink-0 rounded-lg border border-cyan-500/30 bg-cyan-900/40 px-3 py-1.5 text-xs font-medium text-cyan-100 hover:bg-cyan-800/50 transition cursor-pointer">
+        Dismiss
+      </button>
+    </div>
+
+    <!-- Main 12-Column Grid -->
+    <div class="grid grid-cols-1 gap-5 sm:gap-6 xl:grid-cols-12">
+
+      <!-- Left Column: Athlon Chronograph Source & Rifle/Atmosphere Inputs (5 cols) -->
+      <section id="paneSetup" class="space-y-5 sm:space-y-6 xl:col-span-5">
+
+        <!-- 1. Athlon Radar Chronograph Data Link -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/85 p-4 sm:p-5 shadow-lg space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base font-semibold text-white">1. Athlon Radar Chronograph</h2>
+              <p class="text-xs text-slate-400">Import session exports, log shot velocities, or connect BLE</p>
+            </div>
+            <span id="bleStatusBadge" class="mono rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-amber-300">
+              Ready
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <button id="connectBleBtn" type="button" class="rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-2.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25 active:scale-[0.99] transition cursor-pointer">
+              Connect Athlon BLE
+            </button>
+            <label class="rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-2.5 text-center text-xs font-semibold text-amber-200 hover:bg-amber-500/25 active:scale-[0.99] transition cursor-pointer">
+              Import CSV / TXT / JSON
+              <input id="sessionFileInput" type="file" accept=".csv,.txt,.json,.tsv" class="hidden" />
+            </label>
+            <button id="loadSampleBtn" type="button" class="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs font-semibold text-slate-200 hover:border-slate-500 active:scale-[0.99] transition cursor-pointer">
+              Load Sample String
+            </button>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="shotStringInput" class="text-xs font-medium text-slate-300">Radar Shot Velocities (fps)</label>
+              <span id="shotCountBadge" class="mono text-[11px] text-cyan-300">10 shots</span>
+            </div>
+            <textarea id="shotStringInput" rows="2" class="mono w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-cyan-400 focus:outline-none">2712, 2718, 2709, 2721, 2715, 2710, 2719, 2714, 2716, 2711</textarea>
+
+            <div class="flex items-center gap-2">
+              <input id="quickShotNum" type="number" inputmode="decimal" min="400" max="5000" step="1" placeholder="Add radar shot (fps)" class="mono w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              <button id="addShotBtn" type="button" class="shrink-0 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 active:scale-[0.99] transition cursor-pointer">
+                + Log Shot
+              </button>
+              <button id="applyShotsBtn" type="button" class="shrink-0 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400 active:scale-[0.99] transition cursor-pointer">
+                Recalc
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 rounded-xl border border-slate-800 bg-slate-950/75 p-2.5 text-center mono">
+            <div>
+              <div class="text-[10px] text-slate-400">AVG VEL</div>
+              <div id="statAvgVel" class="text-xs font-semibold text-cyan-300">-- fps</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400">STD DEV</div>
+              <div id="statSdVel" class="text-xs font-semibold text-amber-300">-- fps</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400">EXT SPREAD</div>
+              <div id="statEsVel" class="text-xs font-semibold text-emerald-300">-- fps</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Projectile, Drag Model & Scope Setup -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/85 p-4 sm:p-5 shadow-lg space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base font-semibold text-white">2. Projectile &amp; Scope Setup</h2>
+              <p class="text-xs text-slate-400">Bullet weight, ballistic coefficient, zero distance &amp; click value</p>
+            </div>
+            <span id="clickValueBadge" class="mono rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-xs text-indigo-300">
+              0.25 MOA / 0.1 MIL
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <!-- Bullet Weight (grains) -->
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-3 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="bulletWeightNum" class="text-xs font-medium text-slate-300">Bullet Weight (gr)</label>
+                <span class="mono text-[11px] text-emerald-300">Energy</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="bulletWeightRange" type="range" min="35" max="350" step="1" value="140" class="w-full accent-emerald-400 cursor-pointer" />
+                <input id="bulletWeightNum" type="number" inputmode="decimal" min="15" max="750" step="0.5" value="140" class="mono w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-right text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              </div>
+            </div>
+
+            <!-- Ballistic Coefficient -->
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-3 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="bcNum" class="text-xs font-medium text-slate-300">Ballistic Coeff (BC)</label>
+                <span class="mono text-[11px] text-cyan-300">Retained</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="bcRange" type="range" min="0.120" max="0.900" step="0.005" value="0.310" class="w-full accent-cyan-400 cursor-pointer" />
+                <input id="bcNum" type="number" inputmode="decimal" min="0.050" max="1.200" step="0.001" value="0.310" class="mono w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-right text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              </div>
+            </div>
+
+            <!-- Zero Range (yards) -->
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-3 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="zeroRangeNum" class="text-xs font-medium text-slate-300">Zero Range (yds)</label>
+                <span class="mono text-[11px] text-amber-300">LOS Ref</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="zeroRangeRange" type="range" min="25" max="300" step="25" value="100" class="w-full accent-amber-400 cursor-pointer" />
+                <input id="zeroRangeNum" type="number" inputmode="numeric" min="25" max="600" step="25" value="100" class="mono w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-right text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              </div>
+            </div>
+
+            <!-- Sight Height (in) -->
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-3 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="sightHeightNum" class="text-xs font-medium text-slate-300">Sight Height (in)</label>
+                <span class="mono text-[11px] text-slate-400">Scope Axis</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="sightHeightRange" type="range" min="1.0" max="4.0" step="0.05" value="1.65" class="w-full accent-slate-400 cursor-pointer" />
+                <input id="sightHeightNum" type="number" inputmode="decimal" min="0.2" max="8.0" step="0.05" value="1.65" class="mono w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-right text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-1">
+            <div>
+              <label for="dragModelSelect" class="block text-xs font-medium text-slate-300 mb-1">Drag Curve Model</label>
+              <select id="dragModelSelect" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-cyan-400 focus:outline-none">
+                <option value="G7">G7 (Boat-Tail / Long-Range Match)</option>
+                <option value="G1">G1 (Flat-Base / Traditional Ogive)</option>
+              </select>
+            </div>
+            <div>
+              <label for="clickUnitSelect" class="block text-xs font-medium text-slate-300 mb-1">Turret Click Value</label>
+              <select id="clickUnitSelect" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-cyan-400 focus:outline-none">
+                <option value="0.25_MOA">1/4 MOA per click</option>
+                <option value="0.50_MOA">1/2 MOA per click</option>
+                <option value="0.10_MIL">0.1 MIL (1 cm / 100 m) per click</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Wind & Atmospheric Conditions -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/85 p-4 sm:p-5 shadow-lg space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base font-semibold text-white">3. Wind &amp; Atmosphere</h2>
+              <p class="text-xs text-slate-400">Crosswind offset, temperature, altitude &amp; barometric density</p>
+            </div>
+            <span id="airDensityBadge" class="mono rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-cyan-300">
+              ρ: 1.225 kg/m³
+            </span>
+          </div>
+
+          <!-- Live iPhone GPS & Surrounding Area Weather Sync -->
+          <div class="rounded-xl border border-cyan-500/25 bg-slate-950/80 p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-semibold text-cyan-200">Live Phone &amp; Surrounding Area Weather</div>
+                <div id="weatherLocationMeta" class="mono text-[11px] text-slate-400">Tap sync to pull iPhone GPS + nearby stations</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="pullLiveWeatherBtn" type="button" class="rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25 active:scale-[0.99] transition cursor-pointer">
+                  Sync Phone Weather
+                </button>
+                <button id="toggleAutoWeatherBtn" type="button" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 mono text-[11px] font-medium text-slate-300 hover:border-cyan-400 transition cursor-pointer">
+                  Auto: OFF
+                </button>
+              </div>
+            </div>
+
+            <div id="nearbyStationsGrid" class="grid grid-cols-1 gap-2 sm:grid-cols-3 text-[11px] mono">
+              <div class="rounded-lg border border-slate-800 bg-slate-900/70 p-2 text-slate-400">
+                Phone GPS: <span id="wxLocalSummary" class="text-slate-200">--</span>
+              </div>
+              <div class="rounded-lg border border-slate-800 bg-slate-900/70 p-2 text-slate-400">
+                ~10 mi N/NE: <span id="wxNearby1Summary" class="text-slate-200">--</span>
+              </div>
+              <div class="rounded-lg border border-slate-800 bg-slate-900/70 p-2 text-slate-400">
+                ~10 mi S/SW: <span id="wxNearby2Summary" class="text-slate-200">--</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <!-- Wind Speed (mph) -->
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-3 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="windSpeedNum" class="text-xs font-medium text-slate-300">Wind Speed (mph)</label>
+                <span class="mono text-[11px] text-indigo-300">Windage</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="windSpeedRange" type="range" min="0" max="40" step="0.5" value="10" class="w-full accent-indigo-400 cursor-pointer" />
+                <input id="windSpeedNum" type="number" inputmode="decimal" min="0" max="80" step="0.5" value="10" class="mono w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-right text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              </div>
+            </div>
+
+            <!-- Wind Clock Angle -->
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-3 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="windAngleNum" class="text-xs font-medium text-slate-300">Wind Angle (°)</label>
+                <span id="windClockLabel" class="mono text-[11px] text-indigo-300">90° From Left</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="windAngleRange" type="range" min="0" max="360" step="5" value="90" class="w-full accent-indigo-400 cursor-pointer" />
+                <input id="windAngleNum" type="number" inputmode="numeric" min="0" max="360" step="1" value="90" class="mono w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-right text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              </div>
+            </div>
+
+            <!-- Temperature (°F) -->
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-3 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="tempFNum" class="text-xs font-medium text-slate-300">Temperature (°F)</label>
+                <span class="mono text-[11px] text-slate-400">59°F Std</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="tempFRange" type="range" min="-20" max="120" step="1" value="59" class="w-full accent-amber-400 cursor-pointer" />
+                <input id="tempFNum" type="number" inputmode="decimal" min="-40" max="140" step="1" value="59" class="mono w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-right text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              </div>
+            </div>
+
+            <!-- Altitude (ft) -->
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/60 p-3 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="altitudeFtNum" class="text-xs font-medium text-slate-300">Altitude (ft)</label>
+                <span class="mono text-[11px] text-slate-400">ASL</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="altitudeFtRange" type="range" min="0" max="12000" step="100" value="500" class="w-full accent-amber-400 cursor-pointer" />
+                <input id="altitudeFtNum" type="number" inputmode="numeric" min="-500" max="20000" step="50" value="500" class="mono w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-right text-xs text-white focus:border-cyan-400 focus:outline-none" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Trajectory Graph, Velocity/Energy Graph & Inspected Range Card (7 cols) -->
+      <section id="paneTrajectory" class="space-y-5 sm:space-y-6 xl:col-span-7">
+
+        <!-- 4. Trajectory Graph (0–1,000 Yards) -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/85 p-4 sm:p-5 shadow-lg space-y-3">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base font-semibold text-white">4. Trajectory &amp; Windage Graph (0–1,000 Yards)</h2>
+              <p class="text-xs text-slate-400">Vertical path relative to line-of-sight (in) and crosswind drift (in)</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] mono">
+              <span class="text-cyan-300">— Path (in)</span>
+              <span class="text-indigo-300">— Wind Drift (in)</span>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-slate-800 bg-slate-950 p-2">
+            <canvas id="trajectoryCanvas" height="240"></canvas>
+          </div>
+
+          <!-- Quick Yardage Scrubber -->
+          <div class="rounded-xl border border-slate-800/90 bg-slate-950/75 p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <label for="inspectYardRange" class="font-medium text-slate-300">
+                Scrub Distance: <span id="inspectYardLabel" class="mono font-bold text-amber-300">500 yds</span>
+              </label>
+              <span id="cardYardPill" class="mono rounded-md bg-amber-500/15 border border-amber-500/40 px-2 py-0.5 font-bold text-amber-300">500 yds</span>
+            </div>
+            <input id="inspectYardRange" type="range" min="25" max="1000" step="25" value="500" class="w-full accent-amber-400 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- 5. Retained Velocity & Kinetic Energy Graph -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/85 p-4 sm:p-5 shadow-lg space-y-3">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base font-semibold text-white">5. Retained Velocity &amp; Kinetic Energy</h2>
+              <p class="text-xs text-slate-400">Downrange velocity (fps) and bullet energy (ft·lbs) out to 1,000 yards</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] mono">
+              <span class="text-amber-300">— Velocity (fps)</span>
+              <span class="text-emerald-300">— Energy (ft·lb)</span>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-slate-800 bg-slate-950 p-2">
+            <canvas id="energyVelCanvas" height="210"></canvas>
+          </div>
+        </div>
+
+        <!-- 6. Inspected Yardage Readout & Scope Adjustments -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/85 p-4 sm:p-5 shadow-lg space-y-4">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base font-semibold text-white">6. Range Inspector &amp; Scope Adjustments</h2>
+              <p id="inspectedRangeSubtitle" class="text-xs text-slate-400">Solution @ 500 yards · Tap a yardage pill or table row</p>
+            </div>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+              <button type="button" data-yard="100" class="yard-preset shrink-0 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 mono text-xs text-slate-300 hover:border-cyan-400 transition cursor-pointer">100y</button>
+              <button type="button" data-yard="300" class="yard-preset shrink-0 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 mono text-xs text-slate-300 hover:border-cyan-400 transition cursor-pointer">300y</button>
+              <button type="button" data-yard="500" class="yard-preset shrink-0 rounded-lg border border-amber-500/50 bg-amber-500/15 px-3 py-1.5 mono text-xs font-semibold text-amber-200 transition cursor-pointer">500y</button>
+              <button type="button" data-yard="750" class="yard-preset shrink-0 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 mono text-xs text-slate-300 hover:border-cyan-400 transition cursor-pointer">750y</button>
+              <button type="button" data-yard="1000" class="yard-preset shrink-0 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 mono text-xs text-slate-300 hover:border-cyan-400 transition cursor-pointer">1000y</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div class="rounded-xl border border-slate-800 bg-slate-950/75 p-3">
+              <div class="text-[11px] text-slate-400">Velocity / Time</div>
+              <div id="inspVel" class="mono mt-0.5 text-sm font-semibold text-amber-300">-- fps</div>
+              <div id="inspTof" class="mono text-[11px] text-slate-400">TOF: -- s</div>
+            </div>
+            <div class="rounded-xl border border-slate-800 bg-slate-950/75 p-3">
+              <div class="text-[11px] text-slate-400">Kinetic Energy</div>
+              <div id="inspKe" class="mono mt-0.5 text-sm font-semibold text-emerald-300">-- ft·lb</div>
+              <div id="inspDropIn" class="mono text-[11px] text-slate-400">Path: -- in</div>
+            </div>
+            <div class="rounded-xl border border-slate-800 bg-slate-950/75 p-3">
+              <div class="text-[11px] text-slate-400">Elev Scope Hold</div>
+              <div id="inspElevAdj" class="mono mt-0.5 text-sm font-semibold text-cyan-300">-- MOA</div>
+              <div id="inspElevClicks" class="mono text-[11px] text-slate-400">Clicks: --</div>
+            </div>
+            <div class="rounded-xl border border-slate-800 bg-slate-950/75 p-3">
+              <div class="text-[11px] text-slate-400">Wind Scope Hold</div>
+              <div id="inspWindAdj" class="mono mt-0.5 text-sm font-semibold text-indigo-300">-- MOA</div>
+              <div id="inspWindClicks" class="mono text-[11px] text-slate-400">Drift: -- in · -- clk</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="copySummaryBtn" type="button" class="flex-1 sm:flex-none rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25 active:scale-[0.99] transition cursor-pointer">
+              Copy Range Card
+            </button>
+            <button id="exportBallisticsCsvBtn" type="button" class="flex-1 sm:flex-none rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 active:scale-[0.99] transition cursor-pointer">
+              Download CSV (25–1000 yds)
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 7. Every 25 Yards Table Out to 1,000 Yards -->
+    <section id="paneTable" class="rounded-2xl border border-slate-800 bg-slate-900/85 p-4 sm:p-6 shadow-lg space-y-4">
+      <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-white">7. 25-Yard Firing Solution Table (25–1,000 Yards)</h2>
+          <p class="text-xs text-slate-400">Tap any distance row to inspect on the graphs and quick-dock</p>
+        </div>
+        <span id="tableMetaBadge" class="mono text-xs text-cyan-300">40 intervals · 25 yd steps</span>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-slate-800">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-800 bg-slate-950/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <th class="px-3 py-2.5">Range</th>
+              <th class="px-3 py-2.5">Vel (fps)</th>
+              <th class="px-3 py-2.5">KE (ft·lb)</th>
+              <th class="px-3 py-2.5">Path (in)</th>
+              <th class="px-3 py-2.5">Elev MOA</th>
+              <th class="px-3 py-2.5">Elev MIL</th>
+              <th class="px-3 py-2.5">Elev Clks</th>
+              <th class="px-3 py-2.5">Wind (in)</th>
+              <th class="px-3 py-2.5">Wind MOA</th>
+              <th class="px-3 py-2.5">Wind MIL</th>
+              <th class="px-3 py-2.5">Wind Clks</th>
+              <th class="px-3 py-2.5">TOF (s)</th>
+            </tr>
+          </thead>
+          <tbody id="ballisticsTableBody" class="mono divide-y divide-slate-800/70 text-xs text-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Mobile Bottom Quick-Action Dock (iPhone Thumb Bar) -->
+  <nav aria-label="Mobile Quick Controls" class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-800/95 bg-slate-950/95 backdrop-blur-md px-3 py-2 lg:hidden" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));">
+    <div class="mx-auto flex max-w-xl items-center justify-between gap-2">
+      <button id="mobStepDownBtn" type="button" class="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 mono text-xs font-bold text-slate-200 active:bg-slate-800 cursor-pointer">
+        -25y
+      </button>
+      <div class="min-w-0 flex-1 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-center">
+        <div id="dockRangeTitle" class="mono text-[11px] font-bold text-amber-300">500 yds</div>
+        <div id="dockHoldSummary" class="mono text-[11px] text-white truncate">Elev -- · Wind --</div>
+      </div>
+      <button id="mobStepUpBtn" type="button" class="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 mono text-xs font-bold text-slate-200 active:bg-slate-800 cursor-pointer">
+        +25y
+      </button>
+      <button id="mobQuickWxBtn" type="button" class="rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-2 text-xs font-semibold text-cyan-200 active:bg-cyan-500/25 cursor-pointer">
+        GPS Wx
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const MAX_YARDS = 1000;
+    const STEP_YARDS = 25;
+    const GRAVITY_FPS2 = 32.174;
+
+    const state = {
+      shotsFps: [2712, 2718, 2709, 2721, 2715, 2710, 2719, 2714, 2716, 2711],
+      bulletWeightGr: 140,
+      bc: 0.310,
+      zeroRangeYds: 100,
+      sightHeightIn: 1.65,
+      dragModel: 'G7',
+      clickUnit: '0.25_MOA',
+      windSpeedMph: 10,
+      windAngleDeg: 90,
+      tempF: 59,
+      altitudeFt: 500,
+      inspectYard: 500,
+      autoWeatherTimer: null
+    };
+
+    function clamp(v, lo, hi) {
+      return Math.min(hi, Math.max(lo, v));
+    }
+
+    function showBanner(msg, tone = 'info') {
+      const banner = document.getElementById('statusBanner');
+      const text = document.getElementById('statusBannerText');
+      text.textContent = msg;
+      banner.classList.remove('hidden');
+      banner.className =
+        tone === 'success'
+          ? 'rounded-xl border border-emerald-500/40 bg-emerald-950/60 px-3.5 py-2.5 text-xs sm:text-sm text-emerald-200 flex items-center justify-between gap-3'
+          : 'rounded-xl border border-cyan-500/40 bg-cyan-950/60 px-3.5 py-2.5 text-xs sm:text-sm text-cyan-200 flex items-center justify-between gap-3';
+    }
+
+    function hideBanner() {
+      document.getElementById('statusBanner').classList.add('hidden');
+    }
+
+    function parseShotString(raw) {
+      const matches = String(raw || '').match(/-?\d+(?:\.\d+)?/g);
+      if (!matches) return [];
+      return matches
+        .map(Number)
+        .filter(n => !Number.isNaN(n) && n >= 300 && n <= 5500);
+    }
+
+    function computeShotStats(shots) {
+      if (!shots.length) {
+        return { avg: 2715, sd: 0, es: 0, count: 0 };
+      }
+      const n = shots.length;
+      const sum = shots.reduce((acc, v) => acc + v, 0);
+      const avg = sum / n;
+      const min = Math.min(...shots);
+      const max = Math.max(...shots);
+      const es = max - min;
+      const variance = n > 1
+        ? shots.reduce((acc, v) => acc + Math.pow(v - avg, 2), 0) / (n - 1)
+        : 0;
+      const sd = Math.sqrt(variance);
+      return { avg, sd, es, count: n };
+    }
+
+    function computeAirDensityKgM3(tempF, altitudeFt) {
+      const tempC = (tempF - 32) * (5 / 9);
+      const tempK = tempC + 273.15;
+      const altM = altitudeFt * 0.3048;
+      // ISA barometric pressure approximation (Pa)
+      const pressPa = 101325 * Math.pow(Math.max(0.1, 1 - 2.25577e-5 * altM), 5.25588);
+      return pressPa / (287.058 * tempK);
+    }
+
+    // Drag deceleration factor (1/s) scaled by BC, drag model, and air density ratio
+    function getDragDecelFactor(velFps, airDensity) {
+      const stdDensity = 1.225;
+      const rhoRatio = airDensity / stdDensity;
+      const modelFactor = state.dragModel === 'G7' ? 0.78 : 1.00;
+      const machFactor = 1.0 + Math.pow(Math.max(0.2, velFps / 2800), 1.35) * 0.35;
+      const bcEff = Math.max(0.05, state.bc) * (1 / modelFactor);
+      return (velFps * velFps * rhoRatio * machFactor) / (bcEff * 185000);
+    }
+
+    function simulateTrajectory(muzzleFps) {
+      const airDensity = computeAirDensityKgM3(state.tempF, state.altitudeFt);
+      const dt = 0.002; // 2 ms integration step
+      const maxDistFt = MAX_YARDS * 3.0;
+      const zeroDistFt = clamp(state.zeroRangeYds, 25, 600) * 3.0;
+
+      const radAngle = (state.windAngleDeg * Math.PI) / 180;
+      const crosswindFps = state.windSpeedMph * 1.46667 * Math.sin(radAngle);
+
+      // First pass: launch at 0 deg bore angle to find natural drop at zero range
+      let x = 0;
+      let y = -state.sightHeightIn / 12.0; // feet relative to line of sight
+      let vx = muzzleFps;
+      let vy = 0;
+      let t = 0;
+      let dropAtZeroFt = 0;
+      let foundZero = false;
+
+      while (x < Math.max(maxDistFt, zeroDistFt) && t < 10) {
+        const v = Math.hypot(vx, vy);
+        const decel = getDragDecelFactor(v, airDensity);
+        const ax = -(vx / Math.max(1, v)) * decel;
+        const ay = -GRAVITY_FPS2 - (vy / Math.max(1, v)) * decel;
+
+        const nextX = x + vx * dt;
+        const nextY = y + vy * dt;
+
+        if (!foundZero && nextX >= zeroDistFt) {
+          const frac = (zeroDistFt - x) / Math.max(1e-6, nextX - x);
+          dropAtZeroFt = y + (nextY - y) * frac;
+          foundZero = true;
+        }
+
+        x = nextX;
+        y = nextY;
+        vx += ax * dt;
+        vy += ay * dt;
+        t += dt;
+      }
+
+      const zeroAngleRad = Math.atan2(-dropAtZeroFt, zeroDistFt);
+
+      // Second pass: simulate from muzzle with zero elevation applied
+      x = 0;
+      y = -state.sightHeightIn / 12.0;
+      vx = muzzleFps * Math.cos(zeroAngleRad);
+      vy = muzzleFps * Math.sin(zeroAngleRad);
+      let windDriftFt = 0;
+      let windVelX = crosswindFps;
+      t = 0;
+
+      const samples = [{
+        yard: 0,
+        tof: 0,
+        vel: muzzleFps,
+        ke: (state.bulletWeightGr * muzzleFps * muzzleFps) / 450240,
+        pathIn: y * 12.0,
+        windIn: 0
+      }];
+
+      let nextTargetYard = STEP_YARDS;
+
+      while (nextTargetYard <= MAX_YARDS && t < 12) {
+        const v = Math.hypot(vx, vy);
+        const decel = getDragDecelFactor(v, airDensity);
+        const ax = -(vx / Math.max(1, v)) * decel;
+        const ay = -GRAVITY_FPS2 - (vy / Math.max(1, v)) * decel;
+
+        // Crosswind lag acceleration proportional to drag
+        const relWindVx = crosswindFps - windVelX;
+        const windAccelX = relWindVx * Math.min(8.0, decel / Math.max(200, v));
+
+        const prevX = x;
+        const prevY = y;
+        const prevWind = windDriftFt;
+        const prevT = t;
+        const prevV = v;
+
+        x += vx * dt;
+        y += vy * dt;
+        vx += ax * dt;
+        vy += ay * dt;
+        windVelX += windAccelX * dt;
+        windDriftFt += windVelX * dt;
+        t += dt;
+
+        while (nextTargetYard <= MAX_YARDS && x >= nextTargetYard * 3.0) {
+          const targetFt = nextTargetYard * 3.0;
+          const frac = clamp((targetFt - prevX) / Math.max(1e-6, x - prevX), 0, 1);
+          const interpTof = prevT + (t - prevT) * frac;
+          const interpVel = Math.max(100, prevV + (Math.hypot(vx, vy) - prevV) * frac);
+          const interpPathIn = (prevY + (y - prevY) * frac) * 12.0;
+          const interpWindIn = (prevWind + (windDriftFt - prevWind) * frac) * 12.0;
+          const ke = (state.bulletWeightGr * interpVel * interpVel) / 450240;
+
+          samples.push({
+            yard: nextTargetYard,
+            tof: interpTof,
+            vel: interpVel,
+            ke,
+            pathIn: interpPathIn,
+            windIn: interpWindIn
+          });
+          nextTargetYard += STEP_YARDS;
+        }
+      }
+
+      return { samples, airDensity };
+    }
+
+    function formatAdjustments(row) {
+      const distYds = Math.max(25, row.yard);
+      // Elevation adjustment required to bring impact (pathIn) back to 0: -pathIn
+      const elevInchesNeeded = -row.pathIn;
+      const moaPerInchAtRange = 100.0 / (1.0472 * distYds);
+      const milPerInchAtRange = 100.0 / (3.6 * distYds);
+
+      const elevMoa = elevInchesNeeded * moaPerInchAtRange;
+      const elevMil = elevInchesNeeded * milPerInchAtRange;
+
+      const windMoa = row.windIn * moaPerInchAtRange;
+      const windMil = row.windIn * milPerInchAtRange;
+
+      let elevClicks;
+      let windClicks;
+      if (state.clickUnit === '0.50_MOA') {
+        elevClicks = elevMoa / 0.50;
+        windClicks = windMoa / 0.50;
+      } else if (state.clickUnit === '0.10_MIL') {
+        elevClicks = elevMil / 0.10;
+        windClicks = windMil / 0.10;
+      } else {
+        elevClicks = elevMoa / 0.25;
+        windClicks = windMoa / 0.25;
+      }
+
+      return {
+        ...row,
+        elevMoa,
+        elevMil,
+        elevClicks,
+        windMoa,
+        windMil,
+        windClicks
+      };
+    }
+
+    function formatSigned(val, decimals = 1) {
+      const absStr = Math.abs(val).toFixed(decimals);
+      if (Math.abs(val) < Math.pow(10, -decimals) / 2) return (0).toFixed(decimals);
+      return (val > 0 ? '+' : '-') + absStr;
+    }
+
+    function sizeCanvasToContainer(canvas, cssHeight) {
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(260, Math.floor(rect.width || canvas.parentElement.clientWidth || 600));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(cssHeight * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, width, height: cssHeight };
+    }
+
+    function drawTrajectoryCanvas(rows) {
+      const canvas = document.getElementById('trajectoryCanvas');
+      const { ctx, width, height } = sizeCanvasToContainer(canvas, 240);
+      ctx.clearRect(0, 0, width, height);
+
+      const padL = 52;
+      const padR = 16;
+      const padT = 16;
+      const padB = 28;
+      const plotW = Math.max(100, width - padL - padR);
+      const plotH = Math.max(80, height - padT - padB);
+
+      const paths = rows.map(r => r.pathIn);
+      const winds = rows.map(r => r.windIn);
+      const minVal = Math.min(-10, ...paths, ...winds);
+      const maxVal = Math.max(10, ...paths, ...winds);
+      const span = Math.max(20, maxVal - minVal);
+
+      const yToPx = val => padT + plotH - ((val - minVal) / span) * plotH;
+      const xToPx = yd => padL + (yd / MAX_YARDS) * plotW;
+
+      // Horizontal grid & zero line
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const v = minVal + (span * i) / 4;
+        const y = yToPx(v);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillText(`${Math.round(v)}"`, 6, y + 3);
+      }
+
+      const zeroY = yToPx(0);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(padL, zeroY);
+      ctx.lineTo(padL + plotW, zeroY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Yardage grid lines
+      for (let yd = 0; yd <= MAX_YARDS; yd += 200) {
+        const x = xToPx(yd);
+        ctx.strokeStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(x, padT);
+        ctx.lineTo(x, padT + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillText(`${yd}y`, x - 12, padT + plotH + 16);
+      }
+
+      // Inspected yard vertical marker
+      const inspX = xToPx(state.inspectYard);
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(inspX, padT);
+      ctx.lineTo(inspX, padT + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Path curve (cyan)
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2.25;
+      ctx.beginPath();
+      rows.forEach((r, idx) => {
+        const x = xToPx(r.yard);
+        const y = yToPx(r.pathIn);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Wind drift curve (indigo)
+      ctx.strokeStyle = '#818cf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      rows.forEach((r, idx) => {
+        const x = xToPx(r.yard);
+        const y = yToPx(r.windIn);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function drawEnergyVelocityCanvas(rows) {
+      const canvas = document.getElementById('energyVelCanvas');
+      const { ctx, width, height } = sizeCanvasToContainer(canvas, 210);
+      ctx.clearRect(0, 0, width, height);
+
+      const padL = 52;
+      const padR = 16;
+      const padT = 16;
+      const padB = 28;
+      const plotW = Math.max(100, width - padL - padR);
+      const plotH = Math.max(80, height - padT - padB);
+
+      const maxVel = Math.max(1000, ...rows.map(r => r.vel));
+      const maxKe = Math.max(500, ...rows.map(r => r.ke));
+
+      const xToPx = yd => padL + (yd / MAX_YARDS) * plotW;
+
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const frac = i / 4;
+        const y = padT + plotH - frac * plotH;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillText(`${Math.round(maxVel * frac)}`, 6, y + 3);
+      }
+
+      for (let yd = 0; yd <= MAX_YARDS; yd += 200) {
+        const x = xToPx(yd);
+        ctx.beginPath();
+        ctx.moveTo(x, padT);
+        ctx.lineTo(x, padT + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillText(`${yd}y`, x - 12, padT + plotH + 16);
+      }
+
+      const inspX = xToPx(state.inspectYard);
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(inspX, padT);
+      ctx.lineTo(inspX, padT + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Velocity (amber)
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      rows.forEach((r, idx) => {
+        const x = xToPx(r.yard);
+        const y = padT + plotH - (r.vel / maxVel) * plotH;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Kinetic energy (emerald)
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      rows.forEach((r, idx) => {
+        const x = xToPx(r.yard);
+        const y = padT + plotH - (r.ke / maxKe) * plotH;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function updateAll() {
+      const stats = computeShotStats(state.shotsFps);
+      const { samples, airDensity } = simulateTrajectory(stats.avg);
+      const rows = samples.map(formatAdjustments);
+      const stepRows = rows.filter(r => r.yard > 0);
+      const inspRow = stepRows.find(r => r.yard === state.inspectYard) || stepRows[stepRows.length - 1];
+      const row1000 = stepRows.find(r => r.yard === 1000) || stepRows[stepRows.length - 1];
+
+      // Chronograph stats
+      document.getElementById('shotCountBadge').textContent = `${stats.count} shots`;
+      document.getElementById('statAvgVel').textContent = `${Math.round(stats.avg)} fps`;
+      document.getElementById('statSdVel').textContent = `${stats.sd.toFixed(1)} fps`;
+      document.getElementById('statEsVel').textContent = `${Math.round(stats.es)} fps`;
+
+      // Header KPIs
+      const muzzleKe = (state.bulletWeightGr * stats.avg * stats.avg) / 450240;
+      document.getElementById('kpiMuzzleVel').textContent = `${Math.round(stats.avg)} fps`;
+      document.getElementById('kpiSdEs').textContent = `SD: ${stats.sd.toFixed(1)} · ES: ${Math.round(stats.es)}`;
+      document.getElementById('kpiMuzzleKe').textContent = `${Math.round(muzzleKe)} ft·lb`;
+      document.getElementById('kpiBulletWt').textContent = `${state.bulletWeightGr} gr · ${state.dragModel}`;
+      document.getElementById('kpi1000Drop').textContent = `${row1000.pathIn.toFixed(1)} in`;
+      document.getElementById('kpi1000Elev').textContent = `${formatSigned(row1000.elevMoa, 1)} MOA / ${formatSigned(row1000.elevMil, 2)} MIL`;
+      document.getElementById('kpi1000Wind').textContent = `${formatSigned(row1000.windIn, 1)} in`;
+      document.getElementById('kpi1000WindAdj').textContent = `${formatSigned(row1000.windMoa, 1)} MOA / ${formatSigned(row1000.windMil, 2)} MIL`;
+
+      // Click value badge & atmosphere badges
+      const clickLabels = {
+        '0.25_MOA': '0.25 MOA / 0.1 MIL',
+        '0.50_MOA': '0.50 MOA / 0.1 MIL',
+        '0.10_MIL': '0.1 MIL / 0.25 MOA'
+      };
+      document.getElementById('clickValueBadge').textContent = clickLabels[state.clickUnit] || '0.25 MOA';
+      document.getElementById('airDensityBadge').textContent = `ρ: ${airDensity.toFixed(3)} kg/m³`;
+
+      const deg = ((state.windAngleDeg % 360) + 360) % 360;
+      const dirDesc = deg === 0 ? 'Tailwind' : deg === 180 ? 'Headwind' : deg < 180 ? 'From Left' : 'From Right';
+      document.getElementById('windClockLabel').textContent = `${deg}° ${dirDesc}`;
+      document.getElementById('headerQuickWx').textContent = `${Math.round(state.tempF)}°F · ${state.windSpeedMph}mph`;
+
+      // Range Inspector & Mobile Dock
+      document.getElementById('inspectYardLabel').textContent = `${state.inspectYard} yds`;
+      document.getElementById('cardYardPill').textContent = `${state.inspectYard} yds`;
+      document.getElementById('dockRangeTitle').textContent = `${state.inspectYard} yds`;
+      document.getElementById('dockHoldSummary').textContent =
+        `E ${formatSigned(inspRow.elevMoa, 1)} · W ${formatSigned(inspRow.windMoa, 1)} MOA`;
+      document.getElementById('inspectedRangeSubtitle').textContent =
+        `Solution @ ${state.inspectYard} yards · Zero ${state.zeroRangeYds}y · ${state.windSpeedMph} mph @ ${deg}°`;
+
+      document.getElementById('inspVel').textContent = `${Math.round(inspRow.vel)} fps`;
+      document.getElementById('inspTof').textContent = `TOF: ${inspRow.tof.toFixed(3)} s`;
+      document.getElementById('inspKe').textContent = `${Math.round(inspRow.ke)} ft·lb`;
+      document.getElementById('inspDropIn').textContent = `Path: ${formatSigned(inspRow.pathIn, 1)} in`;
+      document.getElementById('inspElevAdj').textContent = `${formatSigned(inspRow.elevMoa, 1)} MOA`;
+      document.getElementById('inspElevClicks').textContent = `${formatSigned(inspRow.elevMil, 2)} MIL · ${formatSigned(inspRow.elevClicks, 0)} clk`;
+      document.getElementById('inspWindAdj').textContent = `${formatSigned(inspRow.windMoa, 1)} MOA`;
+      document.getElementById('inspWindClicks').textContent = `${formatSigned(inspRow.windIn, 1)} in · ${formatSigned(inspRow.windClicks, 0)} clk`;
+
+      renderTable(stepRows);
+      drawTrajectoryCanvas(rows);
+      drawEnergyVelocityCanvas(rows);
+    }
+
+    function renderTable(stepRows) {
+      const tbody = document.getElementById('ballisticsTableBody');
+      tbody.innerHTML = stepRows.map(r => {
+        const selected = r.yard === state.inspectYard;
+        return `
+          <tr data-row-yard="${r.yard}" class="${selected ? 'bg-amber-500/15 text-white' : 'hover:bg-slate-800/60'} cursor-pointer transition">
+            <td class="px-3 py-2 font-semibold ${selected ? 'text-amber-300' : 'text-slate-100'}">${r.yard}y</td>
+            <td class="px-3 py-2 text-amber-300">${Math.round(r.vel)}</td>
+            <td class="px-3 py-2 text-emerald-300">${Math.round(r.ke)}</td>
+            <td class="px-3 py-2 text-cyan-200">${formatSigned(r.pathIn, 1)}"</td>
+            <td class="px-3 py-2 text-cyan-300">${formatSigned(r.elevMoa, 1)}</td>
+            <td class="px-3 py-2 text-cyan-200">${formatSigned(r.elevMil, 2)}</td>
+            <td class="px-3 py-2 text-slate-300">${formatSigned(r.elevClicks, 0)}</td>
+            <td class="px-3 py-2 text-indigo-200">${formatSigned(r.windIn, 1)}"</td>
+            <td class="px-3 py-2 text-indigo-300">${formatSigned(r.windMoa, 1)}</td>
+            <td class="px-3 py-2 text-indigo-200">${formatSigned(r.windMil, 2)}</td>
+            <td class="px-3 py-2 text-slate-300">${formatSigned(r.windClicks, 0)}</td>
+            <td class="px-3 py-2 text-slate-400">${r.tof.toFixed(3)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('tr[data-row-yard]').forEach(tr => {
+        tr.addEventListener('click', () => {
+          setInspectYard(Number(tr.getAttribute('data-row-yard')));
+        });
+      });
+    }
+
+    function setInspectYard(yd) {
+      state.inspectYard = clamp(Math.round(yd / STEP_YARDS) * STEP_YARDS, STEP_YARDS, MAX_YARDS);
+      document.getElementById('inspectYardRange').value = String(state.inspectYard);
+      updateAll();
+    }
+
+    let mobileActiveTab = 'all';
+    function applyMobileLayoutMode(mode) {
+      mobileActiveTab = mode;
+      const isDesktop = window.innerWidth >= 1024;
+      const paneSetup = document.getElementById('paneSetup');
+      const paneTrajectory = document.getElementById('paneTrajectory');
+      const paneTable = document.getElementById('paneTable');
+
+      if (isDesktop) {
+        paneSetup.classList.remove('hidden');
+        paneTrajectory.classList.remove('hidden');
+        paneTable.classList.remove('hidden');
+        return;
+      }
+
+      const activeTab = mode === 'all' ? 'trajectory' : mode;
+      paneTrajectory.classList.toggle('hidden', activeTab !== 'trajectory');
+      paneSetup.classList.toggle('hidden', activeTab !== 'setup');
+      paneTable.classList.toggle('hidden', activeTab !== 'table');
+
+      document.querySelectorAll('.mob-tab-btn').forEach(btn => {
+        const isCurrent = btn.getAttribute('data-mob-tab') === activeTab;
+        btn.classList.toggle('tab-btn-active', isCurrent);
+        btn.classList.toggle('text-slate-400', !isCurrent);
+      });
+
+      // Defer chart sizing by one frame so newly visible canvases report accurate width on iOS
+      requestAnimationFrame(() => {
+        const stats = computeShotStats(state.shotsFps);
+        const { samples } = simulateTrajectory(stats.avg);
+        const rows = samples.map(formatAdjustments);
+        drawTrajectoryCanvas(rows);
+        drawEnergyVelocityCanvas(rows);
+      });
+    }
+
+    function bindRangeAndNumber(rangeId, numId, key, minVal, maxVal) {
+      const rEl = document.getElementById(rangeId);
+      const nEl = document.getElementById(numId);
+
+      rEl.addEventListener('input', () => {
+        const v = clamp(parseFloat(rEl.value), minVal, maxVal);
+        state[key] = v;
+        nEl.value = String(v);
+        updateAll();
+      });
+
+      nEl.addEventListener('input', () => {
+        const parsed = parseFloat(nEl.value);
+        if (Number.isNaN(parsed)) return;
+        const v = clamp(parsed, minVal, maxVal);
+        state[key] = v;
+        rEl.value = String(v);
+        updateAll();
+      });
+
+      nEl.addEventListener('change', () => {
+        const parsed = parseFloat(nEl.value);
+        const v = Number.isNaN(parsed) ? state[key] : clamp(parsed, minVal, maxVal);
+        state[key] = v;
+        nEl.value = String(v);
+        rEl.value = String(v);
+        updateAll();
+      });
+    }
+
+    async function fetchWeatherAtCoords(lat, lon) {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,wind_speed_10m,wind_direction_10m&temperature_unit=fahrenheit&wind_speed_unit=mph`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Weather lookup failed');
+      return res.json();
+    }
+
+    async function requestPhoneWeatherUpdate() {
+      const metaEl = document.getElementById('weatherLocationMeta');
+      if (!navigator.geolocation) {
+        showBanner('GPS Geolocation is not supported in this browser.', 'info');
+        return;
+      }
+
+      metaEl.textContent = 'Requesting iPhone GPS location...';
+      navigator.geolocation.getCurrentPosition(
+        async pos => {
+          try {
+            const { latitude: lat, longitude: lon, altitude } = pos.coords;
+            const offsetDeg = 0.14; // ~10 miles
+            const [localData, near1, near2] = await Promise.all([
+              fetchWeatherAtCoords(lat, lon),
+              fetchWeatherAtCoords(lat + offsetDeg, lon + offsetDeg * 0.5),
+              fetchWeatherAtCoords(lat - offsetDeg, lon - offsetDeg * 0.5)
+            ]);
+
+            const cur = localData.current || {};
+            const tempF = typeof cur.temperature_2m === 'number' ? cur.temperature_2m : state.tempF;
+            const windMph = typeof cur.wind_speed_10m === 'number' ? cur.wind_speed_10m : state.windSpeedMph;
+            const windDeg = typeof cur.wind_direction_10m === 'number' ? Math.round(cur.wind_direction_10m) : state.windAngleDeg;
+            const elevM = typeof localData.elevation === 'number' ? localData.elevation : (typeof altitude === 'number' && !Number.isNaN(altitude) ? altitude : state.altitudeFt * 0.3048);
+            const altFt = Math.round(elevM * 3.28084);
+
+            state.tempF = clamp(Math.round(tempF), -40, 140);
+            state.windSpeedMph = clamp(Number(windMph.toFixed(1)), 0, 80);
+            state.windAngleDeg = clamp(windDeg, 0, 360);
+            state.altitudeFt = clamp(altFt, -500, 20000);
+
+            document.getElementById('tempFNum').value = String(state.tempF);
+            document.getElementById('tempFRange').value = String(state.tempF);
+            document.getElementById('windSpeedNum').value = String(state.windSpeedMph);
+            document.getElementById('windSpeedRange').value = String(state.windSpeedMph);
+            document.getElementById('windAngleNum').value = String(state.windAngleDeg);
+            document.getElementById('windAngleRange').value = String(state.windAngleDeg);
+            document.getElementById('altitudeFtNum').value = String(state.altitudeFt);
+            document.getElementById('altitudeFtRange').value = String(state.altitudeFt);
+
+            metaEl.textContent = `${lat.toFixed(3)}°, ${lon.toFixed(3)}° · ${state.altitudeFt} ft`;
+            document.getElementById('wxLocalSummary').textContent = `${Math.round(tempF)}°F · ${windMph.toFixed(1)}mph@${windDeg}°`;
+            document.getElementById('wxNearby1Summary').textContent = `${Math.round(near1.current?.temperature_2m ?? tempF)}°F · ${(near1.current?.wind_speed_10m ?? windMph).toFixed(1)}mph`;
+            document.getElementById('wxNearby2Summary').textContent = `${Math.round(near2.current?.temperature_2m ?? tempF)}°F · ${(near2.current?.wind_speed_10m ?? windMph).toFixed(1)}mph`;
+
+            updateAll();
+            showBanner('Updated temperature, wind, and altitude from iPhone GPS & nearby stations.', 'success');
+          } catch (err) {
+            metaEl.textContent = 'Weather fetch unavailable; enter conditions manually.';
+            showBanner('Could not reach weather service; manual atmospheric inputs remain active.', 'info');
+          }
+        },
+        () => {
+          metaEl.textContent = 'Location permission denied or unavailable.';
+          showBanner('Location access was not granted; you can adjust wind, temp, and altitude manually.', 'info');
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    }
+
+    function toggleAutoWeatherUpdates() {
+      const btn = document.getElementById('toggleAutoWeatherBtn');
+      if (state.autoWeatherTimer) {
+        clearInterval(state.autoWeatherTimer);
+        state.autoWeatherTimer = null;
+        btn.textContent = 'Auto: OFF';
+        showBanner('Auto weather sync turned OFF.', 'info');
+      } else {
+        requestPhoneWeatherUpdate();
+        state.autoWeatherTimer = setInterval(requestPhoneWeatherUpdate, 5 * 60 * 1000);
+        btn.textContent = 'Auto: 5m';
+        showBanner('Auto weather sync enabled (every 5 minutes via iPhone GPS).', 'success');
+      }
+    }
+
+    async function connectAthlonBle() {
+      const badge = document.getElementById('bleStatusBadge');
+      if (!navigator.bluetooth) {
+        badge.textContent = 'Use Import/Entry';
+        showBanner('Web Bluetooth is not supported in this browser; import Athlon CSV/TXT/JSON or enter shot velocities directly.', 'info');
+        return;
+      }
+      try {
+        badge.textContent = 'Scanning...';
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: ['battery_service']
+        });
+        badge.textContent = device.name || 'BLE Selected';
+        showBanner(`Selected Bluetooth device "${device.name || 'Chronograph'}". Export or log shot velocities in the box below to calculate trajectory.`, 'success');
+      } catch (err) {
+        badge.textContent = 'BLE Cancelled';
+        showBanner('Bluetooth pairing cancelled or unavailable; use CSV/TXT/JSON import or manual shot entry.', 'info');
+      }
+    }
+
+    function handleSessionFileImport(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const parsed = parseShotString(reader.result);
+        if (parsed.length > 0) {
+          state.shotsFps = parsed;
+          document.getElementById('shotStringInput').value = parsed.join(', ');
+          updateAll();
+          showBanner(`Imported ${parsed.length} velocities from "${file.name}".`, 'success');
+        } else {
+          showBanner(`No valid velocities (300–5500 fps) found in "${file.name}".`, 'info');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function exportBallisticsCsv() {
+      const stats = computeShotStats(state.shotsFps);
+      const { samples } = simulateTrajectory(stats.avg);
+      const rows = samples.filter(r => r.yard > 0).map(formatAdjustments);
+      const header = [
+        'Range_Yards',
+        'Velocity_fps',
+        'Energy_ft_lb',
+        'Path_in',
+        'Elev_MOA',
+        'Elev_MIL',
+        'Elev_Clicks',
+        'Wind_Drift_in',
+        'Wind_MOA',
+        'Wind_MIL',
+        'Wind_Clicks',
+        'Time_of_Flight_s'
+      ].join(',');
+
+      const lines = [header];
+      rows.forEach(r => {
+        lines.push([
+          r.yard,
+          r.vel.toFixed(1),
+          r.ke.toFixed(1),
+          r.pathIn.toFixed(2),
+          r.elevMoa.toFixed(2),
+          r.elevMil.toFixed(3),
+          r.elevClicks.toFixed(1),
+          r.windIn.toFixed(2),
+          r.windMoa.toFixed(2),
+          r.windMil.toFixed(3),
+          r.windClicks.toFixed(1),
+          r.tof.toFixed(4)
+        ].join(','));
+      });
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `athlon_ballistics_${Math.round(stats.avg)}fps_${state.bulletWeightGr}gr.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showBanner('Downloaded 25–1,000 yard ballistics CSV table.', 'success');
+    }
+
+    function copyRangeCard() {
+      const stats = computeShotStats(state.shotsFps);
+      const { samples } = simulateTrajectory(stats.avg);
+      const rows = samples.filter(r => r.yard > 0).map(formatAdjustments);
+      const summaryLines = [
+        `Athlon Ballistics Range Card | MV: ${Math.round(stats.avg)} fps (SD ${stats.sd.toFixed(1)}) | ${state.bulletWeightGr} gr ${state.dragModel} BC ${state.bc} | Zero ${state.zeroRangeYds}y | Wind ${state.windSpeedMph} mph @ ${state.windAngleDeg}°`,
+        ...rows
+          .filter(r => r.yard % 100 === 0 || r.yard === state.inspectYard)
+          .map(r => `${r.yard}y: ${Math.round(r.vel)} fps | ${Math.round(r.ke)} ft-lb | Elev ${formatSigned(r.elevMoa, 1)} MOA (${formatSigned(r.elevMil, 2)} MIL) | Wind ${formatSigned(r.windMoa, 1)} MOA (${formatSigned(r.windMil, 2)} MIL)`)
+      ];
+      const text = summaryLines.join('\n');
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => showBanner('Copied range card to clipboard.', 'success'),
+          () => showBanner('Could not access clipboard automatically.', 'info')
+        );
+      } else {
+        showBanner('Clipboard API unavailable in this context.', 'info');
+      }
+    }
+
+    function initApp() {
+      bindRangeAndNumber('bulletWeightRange', 'bulletWeightNum', 'bulletWeightGr', 15, 750);
+      bindRangeAndNumber('bcRange', 'bcNum', 'bc', 0.050, 1.200);
+      bindRangeAndNumber('zeroRangeRange', 'zeroRangeNum', 'zeroRangeYds', 25, 600);
+      bindRangeAndNumber('sightHeightRange', 'sightHeightNum', 'sightHeightIn', 0.2, 8.0);
+      bindRangeAndNumber('windSpeedRange', 'windSpeedNum', 'windSpeedMph', 0, 80);
+      bindRangeAndNumber('windAngleRange', 'windAngleNum', 'windAngleDeg', 0, 360);
+      bindRangeAndNumber('tempFRange', 'tempFNum', 'tempF', -40, 140);
+      bindRangeAndNumber('altitudeFtRange', 'altitudeFtNum', 'altitudeFt', -500, 20000);
+
+      document.getElementById('dragModelSelect').addEventListener('change', e => {
+        state.dragModel = e.target.value;
+        updateAll();
+      });
+
+      document.getElementById('clickUnitSelect').addEventListener('change', e => {
+        state.clickUnit = e.target.value;
+        updateAll();
+      });
+
+      document.getElementById('applyShotsBtn').addEventListener('click', () => {
+        const parsed = parseShotString(document.getElementById('shotStringInput').value);
+        if (parsed.length > 0) {
+          state.shotsFps = parsed;
+          updateAll();
+          showBanner(`Updated ballistics from ${parsed.length} radar velocities (AVG ${Math.round(computeShotStats(parsed).avg)} fps).`, 'success');
+        } else {
+          showBanner('Enter valid velocity numbers (300–5500 fps) to recalculate.', 'info');
+        }
+      });
+
+      document.getElementById('addShotBtn').addEventListener('click', () => {
+        const inp = document.getElementById('quickShotNum');
+        const v = parseFloat(inp.value);
+        if (!Number.isNaN(v) && v >= 300 && v <= 5500) {
+          state.shotsFps.push(v);
+          document.getElementById('shotStringInput').value = state.shotsFps.join(', ');
+          inp.value = '';
+          updateAll();
+          showBanner(`Logged ${v} fps (${state.shotsFps.length} shots total).`, 'success');
+        } else {
+          showBanner('Enter a valid shot velocity between 300 and 5500 fps.', 'info');
+        }
+      });
+
+      document.getElementById('loadSampleBtn').addEventListener('click', () => {
+        state.shotsFps = [2712, 2718, 2709, 2721, 2715, 2710, 2719, 2714, 2716, 2711];
+        document.getElementById('shotStringInput').value = state.shotsFps.join(', ');
+        updateAll();
+        showBanner('Loaded sample 10-shot Athlon radar velocity string.', 'info');
+      });
+
+      document.getElementById('sessionFileInput').addEventListener('change', handleSessionFileImport);
+      document.getElementById('connectBleBtn').addEventListener('click', connectAthlonBle);
+
+      document.getElementById('inspectYardRange').addEventListener('input', e => {
+        setInspectYard(parseFloat(e.target.value));
+      });
+
+      document.querySelectorAll('.yard-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setInspectYard(Number(btn.getAttribute('data-yard')));
+        });
+      });
+
+      document.querySelectorAll('.mob-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyMobileLayoutMode(btn.getAttribute('data-mob-tab'));
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      document.getElementById('mobStepDownBtn').addEventListener('click', () => {
+        setInspectYard(state.inspectYard - STEP_YARDS);
+      });
+
+      document.getElementById('mobStepUpBtn').addEventListener('click', () => {
+        setInspectYard(state.inspectYard + STEP_YARDS);
+      });
+
+      document.getElementById('mobQuickWxBtn').addEventListener('click', requestPhoneWeatherUpdate);
+      document.getElementById('pullLiveWeatherBtn').addEventListener('click', requestPhoneWeatherUpdate);
+      document.getElementById('toggleAutoWeatherBtn').addEventListener('click', toggleAutoWeatherUpdates);
+      document.getElementById('copySummaryBtn').addEventListener('click', copyRangeCard);
+      document.getElementById('exportBallisticsCsvBtn').addEventListener('click', exportBallisticsCsv);
+      document.getElementById('dismissBannerBtn').addEventListener('click', hideBanner);
+
+      window.addEventListener('resize', () => {
+        applyMobileLayoutMode(mobileActiveTab);
+        updateAll();
+      });
+
+      window.addEventListener('pageshow', () => {
+        applyMobileLayoutMode(mobileActiveTab);
+        updateAll();
+      });
+
+      applyMobileLayoutMode('trajectory');
+      updateAll();
+      setTimeout(() => {
+        applyMobileLayoutMode(mobileActiveTab);
+        updateAll();
+      }, 150);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
