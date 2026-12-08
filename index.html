@@ -163,8 +163,14 @@
               Import CSV / TXT / JSON
               <input id="sessionFileInput" type="file" accept=".csv,.txt,.json,.tsv" class="hidden" />
             </label>
-            <button id="loadSampleBtn" type="button" class="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs font-semibold text-slate-200 hover:border-slate-500 active:scale-[0.99] transition cursor-pointer">
-              Load Sample String
+            <button id="pasteClipboardBtn" type="button" class="rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3 py-2.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25 active:scale-[0.99] transition cursor-pointer">
+              Paste Athlon Clipboard
+            </button>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span id="blePlatformHint">iOS Safari uses CSV/TXT export or Clipboard paste from Athlon Rangecraft.</span>
+            <button id="loadSampleBtn" type="button" class="shrink-0 font-medium text-cyan-300 hover:text-cyan-200 underline cursor-pointer">
+              Sample String
             </button>
           </div>
 
@@ -1200,8 +1206,8 @@
     async function connectAthlonBle() {
       const badge = document.getElementById('bleStatusBadge');
       if (!navigator.bluetooth) {
-        badge.textContent = 'Use Import/Entry';
-        showBanner('Web Bluetooth is not supported in this browser; import Athlon CSV/TXT/JSON or enter shot velocities directly.', 'info');
+        badge.textContent = 'iOS: Use Import/Paste';
+        showBanner('Apple Safari does not support Web Bluetooth. In the Athlon Rangecraft app, export/share your shot string as CSV or copy it, then tap "Import CSV / TXT / JSON" or "Paste Athlon Clipboard". (For direct BLE on iPhone, open this page in the Bluefy browser.)', 'info');
         return;
       }
       try {
@@ -1214,7 +1220,32 @@
         showBanner(`Selected Bluetooth device "${device.name || 'Chronograph'}". Export or log shot velocities in the box below to calculate trajectory.`, 'success');
       } catch (err) {
         badge.textContent = 'BLE Cancelled';
-        showBanner('Bluetooth pairing cancelled or unavailable; use CSV/TXT/JSON import or manual shot entry.', 'info');
+        showBanner('Bluetooth pairing cancelled or unavailable; use CSV/TXT/JSON import or clipboard paste.', 'info');
+      }
+    }
+
+    async function pasteAthlonClipboard() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const clipText = await navigator.clipboard.readText();
+          const parsed = parseShotString(clipText);
+          if (parsed.length > 0) {
+            state.shotsFps = parsed;
+            document.getElementById('shotStringInput').value = parsed.join(', ');
+            updateAll();
+            showBanner(`Imported ${parsed.length} velocities from clipboard (AVG ${Math.round(computeShotStats(parsed).avg)} fps).`, 'success');
+            return;
+          }
+        }
+        const box = document.getElementById('shotStringInput');
+        box.focus();
+        box.select();
+        showBanner('Tap "Paste" inside the Radar Shot Velocities box, then tap "Recalc".', 'info');
+      } catch (err) {
+        const box = document.getElementById('shotStringInput');
+        box.focus();
+        box.select();
+        showBanner('Tap inside the Radar Shot Velocities box and tap "Paste", then tap "Recalc".', 'info');
       }
     }
 
@@ -1362,6 +1393,13 @@
 
       document.getElementById('sessionFileInput').addEventListener('change', handleSessionFileImport);
       document.getElementById('connectBleBtn').addEventListener('click', connectAthlonBle);
+      document.getElementById('pasteClipboardBtn').addEventListener('click', pasteAthlonClipboard);
+
+      if (!navigator.bluetooth) {
+        document.getElementById('bleStatusBadge').textContent = 'Import / Paste Ready';
+        document.getElementById('connectBleBtn').textContent = 'BLE (Bluefy / Desktop)';
+        document.getElementById('blePlatformHint').textContent = 'Safari blocks Web Bluetooth — use Import CSV/TXT, Paste Clipboard, or Bluefy browser.';
+      }
 
       document.getElementById('inspectYardRange').addEventListener('input', e => {
         setInspectYard(parseFloat(e.target.value));
